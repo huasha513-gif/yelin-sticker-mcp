@@ -1,0 +1,12 @@
+{
+  "home": "~/stickers",
+  "library_dir": "~/stickers/library",
+  "mine_dir": "~/stickers/mine",
+  "noto_dir": "~/stickers/noto",
+  "thumbs_dir": "~/stickers/thumbs",
+  "state_dir": "~/stickers/state",
+  "webhook_url": "",
+  "webhook_header": "Authorization",
+  "webhook_embed": false,
+  "webhook_allow_http": false
+}

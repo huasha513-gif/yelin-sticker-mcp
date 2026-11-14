@@ -1,0 +1,4 @@
+# Python >= 3.10
+# mcp 1.22 is the oldest release that still works with current pydantic 2.x
+mcp>=1.22,<2
+Pillow>=10.1,<13
