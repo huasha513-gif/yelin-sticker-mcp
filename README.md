@@ -13,16 +13,16 @@
 
 ### 先看你需要哪个
 
-- **AI 和聊天窗在同一个程序里**（Kelivo 这类能接 MCP 的聊天客户端，或者你自己的后台直接调用工具、把工具结果里的图片显示出来）：只装这一个就够了。AI 用 `sticker_send` 发表情时，原图就放在工具结果里，聊天窗会把它显示出来。动图会不会动、显示多大，由客户端决定。
-- **AI 和聊天页分开跑**（比如 AI 在服务器的终端里，你在自己的手机网页或 App 里聊天）：两个都装。这个插头负责挑表情，同一个作者写的 `yelin-send-mcp` 负责把它送到你的聊天页，那边的 `examples/` 里有现成的收件例子。
-- **手机上的客户端和官方 App**：这个插头走 stdio，要在电脑或服务器上跑。只能连远程 MCP 的客户端（比如 Claude 网页版和手机版的自定义连接器、ChatGPT 的开发者模式），要先用 mcp-proxy 之类的工具把它转成 Streamable HTTP，放在 https 后面并加上令牌。官方 App 会不会把工具结果里的图片显示出来，我们还没有实测。
+- **你的聊天窗会显示工具结果里的图片**（有的 MCP 聊天客户端会，比如 Kelivo；能接 MCP 不等于会显示，以你用的版本为准）：只装这一个就够了。AI 用 `sticker_send` 发表情时，图放在工具结果里，由聊天窗显示。动图会不会动、显示多大，由客户端决定。
+- **你的聊天窗不显示工具图片，或者表情要送到另一个页面**（比如 AI 在服务器上跑，你在自己做的网页或 App 里聊天）：有两种做法。一是用本插头自带的 webhook（格式见下面"webhook 收到什么"）；二是再装同一个作者写的 `yelin-send-mcp`，它还能发 AI 自己画的图、写的歌和文件，`examples/` 里有收件端例子。不管哪种，收到以后都要自己接进页面显示；用 `yelin-send-mcp` 转发时，它要能读到这里给出的图片路径。
+- **只接受远程 MCP 的客户端**（手机客户端、官方 App 等）：本插头走 stdio，需要一个兼容的网关，并按该客户端的要求配置传输方式、HTTPS 和认证。网关或静态令牌本身不保证兼容。官方 App 的接入，以及图片、动图能不能显示，本项目还没有实测。
 
 ### 工具
 
 | 工具 | 做什么 |
 |---|---|
 | `sticker_find(want, n?)` | 按意思找候选（如"抱抱""晚安""委屈""thumbs up"）。回 id、分类、名字、文件路径，前几张附缩略预览。只找不发。 |
-| `sticker_send(id, text?)` | 发出挑好的表情，可带一句话。**默认把表情原图放在工具结果里**（超过 3 MB 的换成缩略预览），能显示工具图片的客户端会直接显示；配置了 `STICKER_WEBHOOK_URL` 才 POST 出去。 |
+| `sticker_send(id, text?)` | 发出挑好的表情，可带一句话。**默认把表情原图放在工具结果里**（3 MiB 以内的 PNG/GIF/JPEG/WEBP；超过上限、格式认不出或读不了时，换成第一帧静态预览），能显示工具图片的客户端会显示它；配置了 `STICKER_WEBHOOK_URL` 才 POST 出去。 |
 | `sticker_save(path, tags)` | 把一张本地图片（比如聊天里收到的表情）连同标签收进"自己的"库，按内容去重。 |
 | `sticker_untagged(n?)` | 把导入后还没起名的图拼成一张编号的 6×6 总表（每格左上角是编号），附"编号→id"对照。 |
 | `sticker_tag(id, tags)` / `sticker_tag(batch=...)` | 起名/改标签（覆盖旧标签）。id 可以写最近一张总表上的编号；batch 一行一张"编号 标签…"，一次起完。 |
@@ -168,16 +168,16 @@ service; it only goes online if you configure a webhook or run the download scri
 
 ### Which one do you need
 
-- **The AI and the chat window are one program** (an MCP-capable chat client such as Kelivo, or your own back end that calls the tools and shows images from tool results): this plug alone is enough. When the AI calls `sticker_send`, the sticker itself is in the tool result and the chat window shows it. Whether animations play, and how big it looks, is up to the client.
-- **The AI runs apart from the chat page** (say the AI is in a terminal on a server and you chat in your own web page or app): install both. This plug picks the sticker; `yelin-send-mcp` (same author) delivers it to your chat page, and its `examples/` has ready-made receivers.
-- **Phone clients and the official apps**: this plug speaks stdio and runs on a computer or a server. Clients that only take remote MCP servers (for example custom connectors in Claude on the web and phone, or ChatGPT's developer mode) need it bridged to Streamable HTTP with a tool such as mcp-proxy, behind https and a token. We have not tested yet whether the official apps show images from tool results.
+- **Your chat window shows images from tool results** (some MCP chat clients do, Kelivo for example; speaking MCP does not mean it shows them, so check the version you use): this plug alone is enough. When the AI calls `sticker_send`, the image is in the tool result and the chat window shows it. Whether animations play, and how big it looks, is up to the client.
+- **Your chat window does not show tool images, or stickers have to reach another page** (say the AI runs on a server and you chat in your own web page or app): two ways. Use this plug's own webhook (its JSON payload is shown under "webhook 收到什么" in the Chinese section; the field names are English), or also install `yelin-send-mcp` (same author), which can send pictures the AI made, songs and files too, and whose `examples/` has receivers. Either way you still wire what arrives into your page; when `yelin-send-mcp` forwards a sticker it must be able to read the image path this plug returns.
+- **Clients that only take remote MCP servers** (phone clients, the official apps and so on): this plug speaks stdio, so it needs a compatible gateway set up the way that client requires (transport, HTTPS, authentication). A gateway or a static token alone does not guarantee it works. Connecting the official apps, and whether they show images or animations, has not been tested in this project.
 
 ### Tools
 
 | Tool | What it does |
 |---|---|
 | `sticker_find(want, n?)` | Find candidates by meaning ("抱抱", "晚安", "thumbs up"...). Returns id, category, name, file path, with previews of the first few. Search only. |
-| `sticker_send(id, text?)` | Send a picked sticker, optionally with a line of text. **By default the sticker itself (the original file; a preview if it is over 3 MB) comes back in the tool result**, so clients that show tool images show it; it POSTs only when `STICKER_WEBHOOK_URL` is set. |
+| `sticker_send(id, text?)` | Send a picked sticker, optionally with a line of text. **By default the tool result carries the sticker itself** (PNG/GIF/JPEG/WEBP up to 3 MiB; over the cap, in another format or unreadable, a still first-frame preview instead), which clients that show tool images can show; it POSTs only when `STICKER_WEBHOOK_URL` is set. |
 | `sticker_save(path, tags)` | Copy a local image (e.g. a sticker received in chat) into your own library with tags; deduplicated by content. |
 | `sticker_untagged(n?)` | Render imported-but-untagged images as a numbered 6x6 contact sheet, with a number -> id map. |
 | `sticker_tag(id, tags)` / `sticker_tag(batch=...)` | Set tags (replaces old ones). `id` may be a number from the latest sheet; `batch` is one "number tags" per line. |

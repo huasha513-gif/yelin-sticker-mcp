@@ -155,6 +155,7 @@ def test_send_default_returns_path_and_thumb_without_network(mod, net):
     assert it["path"] in text and str(thumb) in text and "转起来" in text
     assert thumb.is_file() and max(Image.open(thumb).size) <= 160
     assert res["content"][1]["mimeType"] == "image/gif"  # the sticker itself, still a GIF, not the still preview
+    assert "原图附在下面" in text
     assert base64.b64decode(res["content"][1]["data"]) == Path(it["path"]).read_bytes()
     row = json.loads((mod.STATE / "sent.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert row["posted"] is False and row["id"] == it["id"]
@@ -168,6 +169,8 @@ def test_send_default_falls_back_to_the_preview_when_the_sticker_is_too_big(mod,
     monkeypatch.setattr(mod, "ORIGINAL_MAX", 10)
     res = mod.sticker_send(it["id"])
     assert res["content"][1]["mimeType"] == "image/jpeg" and net.calls == []
+    text = res["content"][0]["text"]
+    assert "第一帧静态预览" in text and "原图附在下面" not in text
 
 
 def test_send_webhook(mod, clean_env, net):
