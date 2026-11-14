@@ -4,7 +4,7 @@
 Tools:
   sticker_find(want, n?)    BM25 over category + name (+ keywords); CJK single chars and two-char words.
                             Your own library ranks first. Returns id / category / name / path + previews.
-  sticker_send(id, text?)   By default only returns the image path and a thumbnail.
+  sticker_send(id, text?)   By default returns the path and the sticker itself (original file) in the result.
                             POSTs to STICKER_WEBHOOK_URL only when that is configured
                             (https only, redirects are never followed).
   sticker_save(path, tags)  Copy an image into your own library with tags (deduplicated by content hash).
@@ -292,6 +292,29 @@ def search(want: str, n: int = 8) -> list:
 
 # ---- previews & thumbnails ----
 
+ORIGINAL_MAX = 3 * 1024 * 1024  # bigger stickers fall back to the preview; model APIs cap an image near 5 MB of base64
+IMAGE_MIME = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"GIF87a", "image/gif"), (b"GIF89a", "image/gif"),
+              (b"\xff\xd8\xff", "image/jpeg"))
+
+
+def _original(path: str):
+    """The sticker file itself, unchanged (a GIF stays a GIF), so a chat client that shows images from tool results
+    shows the real sticker. None when it is too big or not a PNG / GIF / JPEG / WEBP."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read(ORIGINAL_MAX + 1)
+    except OSError:
+        return None
+    if len(data) > ORIGINAL_MAX:
+        return None
+    mime = next((m for sig, m in IMAGE_MIME if data.startswith(sig)), None)
+    if not mime and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        mime = "image/webp"
+    if not mime:
+        return None
+    return {"type": "image", "data": base64.b64encode(data).decode(), "mimeType": mime}
+
+
 def _preview(path: str, size: int = 160):
     """Inline JPEG preview of the first frame, for the assistant to look at."""
     try:
@@ -411,10 +434,11 @@ def sticker_send(sid: str, text: str = "") -> dict:
                     + (f"\n一起说的话: {text}" if text else ""))
     else:
         _log(dict(row, posted=False))
-        out = _text("挑好了(没配置 webhook, 没往任何地方发; 把下面的路径交给你的聊天客户端, 或在回话里用它):\n"
+        out = _text("挑好了(没配置 webhook, 没往任何地方发)。原图附在下面, 能显示工具结果图片的聊天客户端会直接显示它; "
+                    "也可以把路径交给别的工具去发:\n"
                     f"图片: {it['path']}\n缩略图: {row['thumb'] or '(没做出来)'}"
                     + (f"\n一起说的话: {text}" if text else ""))
-    p = _preview(it["path"])
+    p = (None if url else _original(it["path"])) or _preview(it["path"])
     if p:
         out["content"].append(p)
     return out
@@ -592,9 +616,9 @@ DESC = {
                     "with small previews of the first few. Search only, nothing is sent. "
                     "按想表达的意思找表情候选, 只找不发。",
     "sticker_send": "Send a sticker picked with sticker_find, optionally with one line of text. Without a configured "
-                    "webhook it only returns the image path and a thumbnail for you to use in your reply; with "
-                    "STICKER_WEBHOOK_URL set it POSTs the sticker there. Use sparingly, don't spam. "
-                    "发出挑好的表情; 没配 webhook 时只回图片路径和缩略图。",
+                    "webhook the sticker itself comes back in the result, so a chat client that shows tool images "
+                    "shows it; with STICKER_WEBHOOK_URL set it POSTs the sticker there. Use sparingly, don't spam. "
+                    "发出挑好的表情; 没配 webhook 时原图放在结果里, 能显示工具图片的客户端会直接显示。",
     "sticker_save": "Save an image (a local file path, e.g. a sticker someone sent you) into your own library, with "
                     "tags you write after looking at it. Your own library ranks first in sticker_find. "
                     "把图收进自己的库并写好标签。",

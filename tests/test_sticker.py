@@ -154,11 +154,20 @@ def test_send_default_returns_path_and_thumb_without_network(mod, net):
     thumb = mod.THUMBS / f"{it['id']}.webp"
     assert it["path"] in text and str(thumb) in text and "转起来" in text
     assert thumb.is_file() and max(Image.open(thumb).size) <= 160
-    assert res["content"][1]["mimeType"] == "image/jpeg"
+    assert res["content"][1]["mimeType"] == "image/gif"  # the sticker itself, still a GIF, not the still preview
+    assert base64.b64decode(res["content"][1]["data"]) == Path(it["path"]).read_bytes()
     row = json.loads((mod.STATE / "sent.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert row["posted"] is False and row["id"] == it["id"]
     with pytest.raises(mod.StickerError, match="找不到"):
         mod.sticker_send("nope")
+
+
+def test_send_default_falls_back_to_the_preview_when_the_sticker_is_too_big(mod, net, monkeypatch):
+    img(mod.LIBRARY / "开心" / "大图.png")
+    it = mod.search("大图")[0]
+    monkeypatch.setattr(mod, "ORIGINAL_MAX", 10)
+    res = mod.sticker_send(it["id"])
+    assert res["content"][1]["mimeType"] == "image/jpeg" and net.calls == []
 
 
 def test_send_webhook(mod, clean_env, net):
@@ -173,6 +182,7 @@ def test_send_webhook(mod, clean_env, net):
     body = json.loads(seen["body"])
     assert body["id"] == it["id"] and body["path"] == str(path) and body["text"] == "给你" and body["thumb"]
     assert "data" not in body
+    assert res["content"][1]["mimeType"] == "image/jpeg"  # the page already got the sticker; only a preview here
 
     clean_env.setenv("STICKER_WEBHOOK_EMBED", "1")
     m, it = webhook_mod(m, clean_env, "https://example.com/hook", header="X-Api-Key")
