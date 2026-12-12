@@ -1,5 +1,15 @@
 # yelin-sticker-mcp
 
+**yelin-sticker-mcp is a stdio MCP server that lets an AI assistant find stickers by what it wants to express, send them, and keep a personal sticker library built from images received in chat.** Search is BM25 over category, name and keywords (no model or embeddings needed), with Chinese and English queries; `sticker_send` puts the sticker itself in the tool result, and can optionally also POST it to a webhook you configure. It talks over stdin/stdout, opens no network service, and goes online only if you configure a webhook or run the download script. No images ship with the repository; you import your own. Built for Claude Code; other MCP clients that can launch a stdio server should work too (Python 3.10+). MIT licensed. Install and register it with Claude Code:
+
+```bash
+git clone https://github.com/huasha513-gif/yelin-sticker-mcp && cd yelin-sticker-mcp && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && claude mcp add --transport stdio sticker -- "$PWD/.venv/bin/python" "$PWD/sticker_mcp.py"
+```
+
+Then import your own stickers (see "Importing your own stickers" in the English section below). The detailed documentation follows in Chinese and English.
+
+---
+
 [中文](#中文) | [English](#english)
 
 ---
